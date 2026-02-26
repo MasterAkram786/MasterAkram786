@@ -1,0 +1,82 @@
+# File: bigb_vault_lock.py
+
+import os
+import getpass
+from cryptography.fernet import Fernet
+import time
+
+# === MASTER CONFIGURATION ===
+MASTER_PASSWORD = "masterakrambigb"  # Change this
+DESTRUCTION_ATTEMPTS = 3
+VAULT_PATH = "/internal/NewSecurityProtocol"  # Replace with your actual folder path
+
+# === DO NOT CHANGE BELOW ===
+KEY_FILE = ".vaultkey"
+ATTEMPTS_FILE = ".attempts"
+
+# Generate or load key
+def get_key():
+if not os.path.exists(KEY_FILE):
+key = Fernet.generate_key()
+with open(KEY_FILE, "wb") as f:
+f.write(key)
+else:
+with open(KEY_FILE, "rb") as f:
+key = f.read()
+return Fernet(key)
+
+# Lock vault (encrypt files)
+def lock_vault():
+f = get_key()
+for root, dirs, files in os.walk(VAULT_PATH):
+for file in files:
+full_path = os.path.join(root, file)
+with open(full_path, "rb") as f1:
+data = f1.read()
+with open(full_path, "wb") as f2:
+f2.write(f.encrypt(data))
+print("🔒 Vault locked.")
+
+# Unlock vault (decrypt files)
+def unlock_vault():
+f = get_key()
+for root, dirs, files in os.walk(VAULT_PATH):
+for file in files:
+full_path = os.path.join(root, file)
+with open(full_path, "rb") as f1:
+data = f1.read()
+with open(full_path, "wb") as f2:
+try:
+f2.write(f.decrypt(data))
+except:
+print("⚠️ Decryption failed. Corrupted or already decrypted.")
+
+# Destruction Protocol
+def self_destruct():
+print("💣 Too many wrong attempts. Self-destructing...")
+for root, dirs, files in os.walk(VAULT_PATH):
+for file in files:
+try:
+os.remove(os.path.join(root, file))
+except:
+pass
+if os.path.exists(KEY_FILE): os.remove(KEY_FILE)
+print("🧨 Data wiped.")
+
+# Auth
+def verify():
+attempts = 0
+while attempts < DESTRUCTION_ATTEMPTS:
+pwd = getpass.getpass("🔐 Enter master password: ")
+if pwd == MASTER_PASSWORD:
+unlock_vault()
+print("✅ Vault Unlocked.")
+return
+else:
+print("❌ Wrong password.")
+attempts += 1
+self_destruct()
+
+# === MAIN ===
+print("🧠 Big.B Vault Protection Active")
+verify()
